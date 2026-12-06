@@ -3,8 +3,8 @@
 **Ordered ZLIDs, random ZLIDs, and reversible aliases for Rust.**
 
 `zlid` implements the [ZLID v0.1 specification](https://github.com/zlid-io/spec/blob/22669bdac45248e77708a602c8510d2bee39697d/SPECIFICATION.md).
-Every ID is 16 bytes with a canonical 26-character text form. The v0.1 wire
-format is stable; the Rust API is prerelease and may change before 1.0.
+Every ID is 16 bytes with a canonical 26-character text form. Starting with
+1.0, the public Rust API follows semantic versioning.
 
 Rust 1.88 or newer is required.
 
@@ -12,7 +12,7 @@ Rust 1.88 or newer is required.
 
 ```toml
 [dependencies]
-zlid = "=0.0.1-rc.4"
+zlid = "=1.0.0"
 ```
 
 ## Start
@@ -52,7 +52,7 @@ Enable the optional `serde` feature for serialization frameworks:
 
 ```toml
 [dependencies]
-zlid = { version = "=0.0.1-rc.4", features = ["serde"] }
+zlid = { version = "=1.0.0", features = ["serde"] }
 ```
 
 Human-readable formats such as JSON use canonical text and deserialize it
@@ -93,7 +93,7 @@ For `wasm32-unknown-unknown`, enable `wasm-js`:
 
 ```toml
 [dependencies]
-zlid = { version = "=0.0.1-rc.4", features = ["wasm-js"] }
+zlid = { version = "=1.0.0", features = ["wasm-js"] }
 ```
 
 CI compile-checks `wasm32-unknown-unknown` on Rust 1.88 and stable. Stable CI

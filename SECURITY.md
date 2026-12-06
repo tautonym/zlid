@@ -8,8 +8,8 @@ public issue for an undisclosed vulnerability.
 
 ## Supported versions
 
-The newest `0.0.1-rc.x` release receives security fixes while the crate is a
-release candidate. Older release candidates may be asked to upgrade.
+Security fixes are provided in the latest stable release. Until the first
+stable release is published, the newest `0.0.1-rc.x` release receives fixes.
 
 ## Boundaries
 

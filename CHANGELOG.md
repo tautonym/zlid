@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## 1.0.0
+
+- Stabilized the Rust API for the ZLID v0.1 specification.
+- Updated transitive dependencies and added fresh advisory and yank checks to
+  the local and hosted release gates.
+- Added regressions for entropy failures, timestamp rollover under contention,
+  and Serde round trips across all tag values and both sentinels.
+
 ## 0.0.1-rc.4 - 2026-08-25
 
 - Finalized `ZLID` as the sole value type and reorganized low-level wire and
