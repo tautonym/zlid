@@ -143,9 +143,8 @@ where
             Some(previous) if timestamp_ms == previous.last_ms => {
                 let next_sequence = previous.sequence + 1;
                 if next_sequence > spec.seq_max {
-                    timestamp_ms = previous.last_ms.checked_add(1).ok_or_else(|| {
-                        Error::Clock("generated timestamp outside 48-bit range".to_string())
-                    })?;
+                    // Committed timestamps fit 48 bits, so the carry fits in u64.
+                    timestamp_ms = previous.last_ms + 1;
                     0
                 } else {
                     next_sequence

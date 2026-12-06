@@ -14,7 +14,7 @@ pub struct SystemEntropy;
 
 impl EntropySource for SystemEntropy {
     fn fill_bytes(&mut self, out: &mut [u8]) -> Result<()> {
-        fill_system_random(out)
+        fill_system_random(out, getrandom::fill)
     }
 }
 
@@ -60,8 +60,11 @@ pub(crate) fn random_value<E: EntropySource>(source: &mut E, bit_count: u8) -> R
     }
 }
 
-fn fill_system_random(out: &mut [u8]) -> Result<()> {
-    getrandom::fill(out).map_err(|error| Error::EntropyUnavailable(error.to_string()))
+fn fill_system_random(
+    out: &mut [u8],
+    fill: impl FnOnce(&mut [u8]) -> std::result::Result<(), getrandom::Error>,
+) -> Result<()> {
+    fill(out).map_err(|error| Error::EntropyUnavailable(error.to_string()))
 }
 
 #[cfg(test)]

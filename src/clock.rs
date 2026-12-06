@@ -23,12 +23,18 @@ impl Clock for SystemClock {
         }
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown", feature = "wasm-js")))]
         {
-            let millis = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|duration| duration.as_millis())
-                .map_err(|_| Error::Clock("system clock is before the Unix epoch".to_string()))?;
-            checked_millis(millis)
+            Self::millis_at(std::time::SystemTime::now())
         }
+    }
+}
+
+impl SystemClock {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown", feature = "wasm-js")))]
+    fn millis_at(now: std::time::SystemTime) -> Result<u64> {
+        let elapsed = now
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| Error::Clock("system clock is before the Unix epoch".to_string()))?;
+        checked_millis(elapsed.as_millis())
     }
 }
 

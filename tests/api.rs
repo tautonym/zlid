@@ -5,8 +5,9 @@ use std::hash::Hash;
 use std::mem::{align_of, size_of};
 
 use zlid::{
-    advanced::OrderedGeneratorCore, wire::ClockState, Error, Family, Inspection, OrderedGenerator,
-    Profile, SentinelName, ZLID,
+    advanced::OrderedGeneratorCore,
+    wire::{unpack_ordered, ClockState},
+    Error, Family, Inspection, OrderedGenerator, Profile, SentinelName, ZLID,
 };
 
 fn assert_value_traits<T: Copy + Eq + Ord + Hash + Send + Sync>() {}
@@ -185,19 +186,43 @@ fn semantic_errors_are_programmatically_distinct() {
 }
 
 #[test]
-fn primary_and_advanced_generator_paths_are_deliberate() {
-    assert_eq!(OrderedGenerator::default().profile(), Profile::Default);
-    assert_eq!(
-        OrderedGenerator::with_profile(Profile::HighThroughput).profile(),
-        Profile::HighThroughput
-    );
-    assert_eq!(
-        OrderedGenerator::new(Profile::Default, 17).profile(),
-        Profile::Default
-    );
+fn primary_and_advanced_generator_paths_are_deliberate() -> zlid::Result<()> {
+    for (mut generator, profile, partition) in [
+        (OrderedGenerator::default(), Profile::Default, 0),
+        (
+            OrderedGenerator::with_profile(Profile::HighThroughput),
+            Profile::HighThroughput,
+            0,
+        ),
+        (
+            OrderedGenerator::new(Profile::Default, 17),
+            Profile::Default,
+            17,
+        ),
+    ] {
+        assert_eq!(generator.profile(), profile);
+        let id = generator.next()?;
+        let fields = unpack_ordered(id.as_bytes())?;
+        assert_eq!(
+            (
+                fields.profile,
+                fields.partition,
+                fields.sequence,
+                fields.clock_state
+            ),
+            (profile, partition, 0, ClockState::Normal)
+        );
+
+        let other = generator.next_with_partition(29)?;
+        let fields = unpack_ordered(other.as_bytes())?;
+        assert_eq!(
+            (fields.profile, fields.partition, fields.sequence),
+            (profile, 29, 0)
+        );
+    }
 
     let mut core = OrderedGeneratorCore::new(Profile::HighThroughput, 17, || 1_000);
-    let event = core.next(None).unwrap();
+    let event = core.next(None)?;
     assert_eq!(
         (
             event.timestamp_ms,
@@ -207,6 +232,7 @@ fn primary_and_advanced_generator_paths_are_deliberate() {
         ),
         (1_000, 17, 0, 2)
     );
+    Ok(())
 }
 
 #[test]

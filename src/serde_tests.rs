@@ -1,7 +1,9 @@
+use std::io::ErrorKind;
+
 use serde::de::value::{Error, SeqDeserializer};
 use serde::de::{Deserializer, Visitor};
 
-use super::BinaryVisitor;
+use super::{serialize_binary, BinaryVisitor};
 use crate::ZLID;
 
 #[test]
@@ -58,6 +60,45 @@ fn binary_visitor_propagates_errors_when_checking_for_extra_elements() -> Result
         .ok_or_else(|| "binary visitor accepted a malformed trailing element".to_string())?;
     if !error.is_syntax() || error.column() != input.len() - 1 {
         return Err(error.to_string());
+    }
+    Ok(())
+}
+
+#[test]
+fn binary_visitor_rejects_an_extra_structured_element() -> Result<(), String> {
+    let bytes = ["0"; ZLID::BYTE_LENGTH].join(",");
+    let exact = ["[", bytes.as_str(), "]"].concat();
+    let value = visit_json_tuple(&exact).map_err(|error| error.to_string())?;
+    if value != ZLID::NIL {
+        return Err("binary visitor changed the zero tuple".to_string());
+    }
+
+    let oversized = ["[", bytes.as_str(), ",[]]"].concat();
+    let error = visit_json_tuple(&oversized)
+        .err()
+        .ok_or_else(|| "binary visitor accepted an extra structured element".to_string())?;
+    if !error.is_data() || !error.to_string().contains("invalid length 17") {
+        return Err(error.to_string());
+    }
+    Ok(())
+}
+
+#[test]
+fn binary_serializer_propagates_tuple_boundary_write_failures() -> Result<(), String> {
+    let bytes = ["0"; ZLID::BYTE_LENGTH].join(",");
+    let tuple = ["[", bytes.as_str(), "]"].concat();
+    let mut buffer = [0; ZLID::BYTE_LENGTH * 2 + 1];
+    for capacity in [0, tuple.len() - 1] {
+        let mut serializer = serde_json::Serializer::new(&mut buffer[..capacity]);
+        let error = serialize_binary(&ZLID::NIL, &mut serializer)
+            .err()
+            .ok_or_else(|| "binary serializer accepted an undersized tuple buffer".to_string())?;
+        if error.io_error_kind() != Some(ErrorKind::WriteZero) {
+            return Err(error.to_string());
+        }
+        if buffer[..capacity] != tuple.as_bytes()[..capacity] {
+            return Err("binary serializer stopped before the tuple boundary".to_string());
+        }
     }
     Ok(())
 }
