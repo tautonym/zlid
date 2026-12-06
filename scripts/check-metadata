@@ -16,9 +16,16 @@ if [[ "$fixture_release" != "$expected_fixture_release" ]]; then
   exit 1
 fi
 
+readme_requirement="=$manifest_version"
+release_version="${manifest_version%%+*}"
+if [[ "$release_version" != 0.* && "$release_version" != *-* ]]; then
+  readme_requirement="${release_version%%.*}"
+fi
+
 rg -Fq "## $manifest_version" "$ROOT/CHANGELOG.md"
-rg -Fq "zlid = \"=$manifest_version\"" "$ROOT/README.md"
-rg -Fq "zlid = { version = \"=$manifest_version\", features = [\"wasm-js\"] }" "$ROOT/README.md"
+rg -Fxq "zlid = \"$readme_requirement\"" "$ROOT/README.md"
+rg -Fxq "zlid = { version = \"$readme_requirement\", features = [\"serde\"] }" "$ROOT/README.md"
+rg -Fxq "zlid = { version = \"$readme_requirement\", features = [\"wasm-js\"] }" "$ROOT/README.md"
 rg -Fq 'repository = "https://github.com/zsumz/zlid"' "$ROOT/Cargo.toml"
 rg -Fq 'zlid-io/spec/blob/22669bdac45248e77708a602c8510d2bee39697d/SPECIFICATION.md' "$ROOT/README.md"
 rg -Fq '22669bdac45248e77708a602c8510d2bee39697d' "$ROOT/conformance/README.md"

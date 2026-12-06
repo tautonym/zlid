@@ -12,7 +12,7 @@ Rust 1.88 or newer is required.
 
 ```toml
 [dependencies]
-zlid = "=1.0.0"
+zlid = "1"
 ```
 
 ## Start
@@ -52,7 +52,7 @@ Enable the optional `serde` feature for serialization frameworks:
 
 ```toml
 [dependencies]
-zlid = { version = "=1.0.0", features = ["serde"] }
+zlid = { version = "1", features = ["serde"] }
 ```
 
 Human-readable formats such as JSON use canonical text and deserialize it
@@ -93,7 +93,7 @@ For `wasm32-unknown-unknown`, enable `wasm-js`:
 
 ```toml
 [dependencies]
-zlid = { version = "=1.0.0", features = ["wasm-js"] }
+zlid = { version = "1", features = ["wasm-js"] }
 ```
 
 CI compile-checks `wasm32-unknown-unknown` on Rust 1.88 and stable. Stable CI
