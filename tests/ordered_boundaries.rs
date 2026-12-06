@@ -69,6 +69,25 @@ fn positive_partition_streams_advance_independently_when_interleaved() -> zlid::
 }
 
 #[test]
+fn timestamp_zero_initializes_partitions_independently_for_both_profiles() -> zlid::Result<()> {
+    for (profile, normal_tag, clamped_tag) in
+        [(Profile::Default, 1, 3), (Profile::HighThroughput, 2, 4)]
+    {
+        let mut times = [0, 0, 0, 1, 0, 0].into_iter();
+        let mut core =
+            OrderedGeneratorCore::new(profile, 7, move || times.next().expect("clock sample"));
+
+        assert_event(core.next(None)?, (0, 7, 0, normal_tag));
+        assert_event(core.next(Some(9))?, (0, 9, 0, normal_tag));
+        assert_event(core.next(None)?, (0, 7, 1, normal_tag));
+        assert_event(core.next(None)?, (1, 7, 0, normal_tag));
+        assert_event(core.next(Some(9))?, (0, 9, 1, normal_tag));
+        assert_event(core.next(None)?, (1, 7, 1, clamped_tag));
+    }
+    Ok(())
+}
+
+#[test]
 fn max_timestamp_carry_is_repeatable_atomic_and_draws_no_entropy() -> zlid::Result<()> {
     assert_max_timestamp_exhaustion(Profile::Default, 4_095)?;
     assert_max_timestamp_exhaustion(Profile::HighThroughput, 65_535)?;

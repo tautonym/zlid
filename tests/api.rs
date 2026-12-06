@@ -1,11 +1,12 @@
 //! Public API behavior outside the shared wire-format fixture.
 
+use std::collections::BTreeSet;
 use std::hash::Hash;
 use std::mem::{align_of, size_of};
 
 use zlid::{
-    advanced::OrderedGeneratorCore, wire::ClockState, Error, Inspection, OrderedGenerator, Profile,
-    SentinelName, ZLID,
+    advanced::OrderedGeneratorCore, wire::ClockState, Error, Family, Inspection, OrderedGenerator,
+    Profile, SentinelName, ZLID,
 };
 
 fn assert_value_traits<T: Copy + Eq + Ord + Hash + Send + Sync>() {}
@@ -224,10 +225,17 @@ fn stable_wire_names_are_explicit() {
 
 #[test]
 fn system_sources_supply_public_identifier_families() -> zlid::Result<()> {
-    assert!(matches!(
-        ZLID::random()?.inspect(),
-        Inspection::Random { .. }
-    ));
+    let mut seen = BTreeSet::new();
+    for _ in 0..64 {
+        let id = ZLID::random()?;
+        assert_eq!(id.family(), Some(Family::Random));
+        assert_eq!(ZLID::parse_canonical(&id.text())?, id);
+        assert_eq!(ZLID::from_bytes(id.as_bytes())?, id);
+        assert!(
+            seen.insert(id.bytes()),
+            "system entropy produced a duplicate ID"
+        );
+    }
     assert!(matches!(
         ZLID::next()?.inspect(),
         Inspection::Ordered { .. }

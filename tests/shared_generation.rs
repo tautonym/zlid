@@ -27,7 +27,11 @@ fn one_partition_remains_strictly_ordered_under_contention() -> zlid::Result<()>
 
     let mut ids = Vec::with_capacity(THREADS * IDS_PER_THREAD);
     for handle in handles {
-        ids.extend(handle.join().expect("generation thread")?);
+        let thread_ids = handle.join().expect("generation thread")?;
+        assert!(thread_ids.windows(2).all(|pair| {
+            ordered_position(pair[0], PARTITION) < ordered_position(pair[1], PARTITION)
+        }));
+        ids.extend(thread_ids);
     }
     let unique: HashSet<_> = ids.iter().copied().collect();
     assert_eq!(unique.len(), ids.len());
@@ -35,17 +39,7 @@ fn one_partition_remains_strictly_ordered_under_contention() -> zlid::Result<()>
     ids.sort_unstable();
     let mut previous = None;
     for id in ids {
-        let Inspection::Ordered {
-            timestamp_ms,
-            partition,
-            sequence,
-            ..
-        } = id.inspect()
-        else {
-            panic!("shared generator returned a non-ordered ID");
-        };
-        assert_eq!(partition, PARTITION);
-        let stream_position = (timestamp_ms, sequence);
+        let stream_position = ordered_position(id, PARTITION);
         if let Some(previous) = previous {
             assert!(stream_position > previous);
         }

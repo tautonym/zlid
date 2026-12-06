@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::SharedOrderedGenerator;
+use crate::wire::unpack_ordered;
 use crate::{EntropySource, Error, Inspection};
 
 struct SignalingEntropy {
@@ -21,6 +22,38 @@ impl EntropySource for SignalingEntropy {
         out.fill(0);
         Ok(())
     }
+}
+
+struct ScriptedEntropy {
+    chunks: [[u8; 7]; 2],
+    calls: usize,
+}
+
+impl EntropySource for ScriptedEntropy {
+    fn fill_bytes(&mut self, out: &mut [u8]) -> crate::Result<()> {
+        out.copy_from_slice(&self.chunks[self.calls]);
+        self.calls += 1;
+        Ok(())
+    }
+}
+
+#[test]
+fn shared_generation_preserves_each_entropy_draw() -> crate::Result<()> {
+    let generator = SharedOrderedGenerator::new();
+    let mut entropy = ScriptedEntropy {
+        chunks: [
+            [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde],
+            [0xf1, 0xe2, 0xd3, 0xc4, 0xb5, 0xa6, 0x97],
+        ],
+        calls: 0,
+    };
+
+    for expected_tail in [0x0012_3456_789a_bcde, 0x00f1_e2d3_c4b5_a697] {
+        let id = generator.next_with_entropy(17, &mut entropy)?;
+        assert_eq!(unpack_ordered(id.as_bytes())?.random_tail, expected_tail);
+    }
+    assert_eq!(entropy.calls, 2);
+    Ok(())
 }
 
 #[test]

@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Barrier};
 
-use zlid::{Error, Family, Inspection, InspectionKind, SentinelName, ZLID};
+use zlid::{
+    advanced::EntropySource, Error, Family, Inspection, InspectionKind, SentinelName, ZLID,
+};
 
 const ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -39,6 +41,51 @@ fn arbitrary_payloads_round_trip_and_inspect_consistently() {
     for pair in by_bytes.windows(2) {
         assert_eq!(pair[0].cmp(&pair[1]), pair[0].bytes().cmp(&pair[1].bytes()));
     }
+}
+
+#[test]
+fn random_generation_preserves_every_payload_bit() {
+    fn assert_payload(input: [u8; ZLID::BYTE_LENGTH]) {
+        const LAST_BYTE: usize = ZLID::BYTE_LENGTH - 1;
+        let mut source = |requested: usize| {
+            assert_eq!(requested, input.len());
+            input.to_vec()
+        };
+        let mut expected = input;
+        expected[LAST_BYTE] = (expected[LAST_BYTE] & 0xf0) | 5;
+
+        let id = ZLID::random_with(&mut source).unwrap();
+        assert_eq!(id.family(), Some(Family::Random));
+        assert_eq!(id.bytes(), expected, "input entropy {input:02x?}");
+    }
+
+    assert_payload([
+        0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x0f, 0xed, 0xcb, 0xa9, 0x87, 0x65, 0x43,
+        0x21,
+    ]);
+    for bit in 0..ZLID::BYTE_LENGTH * 8 {
+        let mut input = [0; ZLID::BYTE_LENGTH];
+        input[bit / 8] = 1 << (bit % 8);
+        assert_payload(input);
+    }
+}
+
+#[test]
+fn random_generation_propagates_entropy_failure_after_a_partial_write() {
+    struct PartialWrite;
+
+    impl EntropySource for PartialWrite {
+        fn fill_bytes(&mut self, out: &mut [u8]) -> zlid::Result<()> {
+            assert_eq!(out.len(), ZLID::BYTE_LENGTH);
+            out[..8].fill(0xa5);
+            Err(Error::EntropyUnavailable("partial entropy failure".into()))
+        }
+    }
+
+    assert_eq!(
+        ZLID::random_with(&mut PartialWrite),
+        Err(Error::EntropyUnavailable("partial entropy failure".into()))
+    );
 }
 
 #[test]
