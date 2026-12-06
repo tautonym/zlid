@@ -3,8 +3,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::SharedOrderedGenerator;
+use crate::constants::MAX_TS;
+use crate::ordered::OrderedGeneratorCore;
 use crate::wire::unpack_ordered;
-use crate::{EntropySource, Error, Inspection};
+use crate::{EntropySource, Error, Inspection, Profile};
 
 struct SignalingEntropy {
     signal: Sender<usize>,
@@ -151,4 +153,51 @@ fn invalid_predrawn_tail_does_not_initialize_stream() {
         panic!("shared core returned a non-ordered ID");
     };
     assert_eq!((partition, sequence), (43, 0));
+}
+
+#[test]
+fn invalid_clock_with_predrawn_tail_does_not_initialize_stream() -> crate::Result<()> {
+    let mut times = [MAX_TS + 1, 0, 0].into_iter();
+    let mut core = OrderedGeneratorCore::new(Profile::Default, 43, move || {
+        times.next().expect("clock sample")
+    });
+
+    assert!(matches!(
+        core.next_with_random_tail(None, 0x1234),
+        Err(Error::Clock(_))
+    ));
+    for (sequence, tail) in [(0, 0x5678), (1, 0x9abc)] {
+        let id = core.next_with_random_tail(None, tail)?;
+        let fields = unpack_ordered(id.as_bytes())?;
+        assert_eq!(
+            (
+                fields.timestamp_ms,
+                fields.partition,
+                fields.sequence,
+                fields.random_tail
+            ),
+            (0, 43, sequence, tail)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn shared_generation_reports_a_poisoned_state_lock() {
+    let generator = SharedOrderedGenerator::new();
+    let result = std::panic::catch_unwind(|| {
+        let _guard = generator.0.lock().expect("unpoisoned state lock");
+        panic!("poison the shared state lock");
+    });
+    assert!(result.is_err());
+
+    let mut entropy = ScriptedEntropy {
+        chunks: [[0xa5; 7]; 2],
+        calls: 0,
+    };
+    assert_eq!(
+        generator.next_with_entropy(17, &mut entropy),
+        Err(Error::GeneratorPoisoned)
+    );
+    assert_eq!(entropy.calls, 1);
 }

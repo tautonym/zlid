@@ -75,6 +75,20 @@ fn postcard_uses_exactly_sixteen_wire_bytes() {
 }
 
 #[test]
+fn postcard_reports_a_full_buffer_for_every_size_below_sixteen_bytes() {
+    let zlid = ZLID::from_array([0x5a; ZLID::BYTE_LENGTH]);
+    let mut buffer = [0u8; ZLID::BYTE_LENGTH];
+
+    for capacity in 0..ZLID::BYTE_LENGTH {
+        assert_eq!(
+            postcard::to_slice(&zlid, &mut buffer[..capacity]).unwrap_err(),
+            postcard::Error::SerializeBufferFull,
+            "capacity {capacity}"
+        );
+    }
+}
+
+#[test]
 fn postcard_preserves_nested_tuple_framing() {
     let zlid = ZLID::parse_canonical(CANONICAL).unwrap();
     let value = (0x12u8, zlid, 0x34u8);

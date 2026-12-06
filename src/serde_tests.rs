@@ -1,5 +1,5 @@
 use serde::de::value::{Error, SeqDeserializer};
-use serde::de::Visitor;
+use serde::de::{Deserializer, Visitor};
 
 use super::BinaryVisitor;
 use crate::ZLID;
@@ -34,6 +34,36 @@ fn binary_visitor_rejects_short_and_long_tuples() -> Result<(), String> {
         return Err(long_error);
     }
     Ok(())
+}
+
+#[test]
+fn binary_visitor_propagates_invalid_byte_errors() -> Result<(), String> {
+    let bytes = ["0"; ZLID::BYTE_LENGTH - 1].join(",");
+    let input = ["[", bytes.as_str(), ",256]"].concat();
+    let error = visit_json_tuple(&input)
+        .err()
+        .ok_or_else(|| "binary visitor accepted a byte outside 0..=255".to_string())?;
+    if !error.is_data() || !error.to_string().contains("expected u8") {
+        return Err(error.to_string());
+    }
+    Ok(())
+}
+
+#[test]
+fn binary_visitor_propagates_errors_when_checking_for_extra_elements() -> Result<(), String> {
+    let bytes = ["0"; ZLID::BYTE_LENGTH].join(",");
+    let input = ["[", bytes.as_str(), ",?]"].concat();
+    let error = visit_json_tuple(&input)
+        .err()
+        .ok_or_else(|| "binary visitor accepted a malformed trailing element".to_string())?;
+    if !error.is_syntax() || error.column() != input.len() - 1 {
+        return Err(error.to_string());
+    }
+    Ok(())
+}
+
+fn visit_json_tuple(input: &str) -> Result<ZLID, serde_json::Error> {
+    serde_json::Deserializer::from_str(input).deserialize_tuple(ZLID::BYTE_LENGTH, BinaryVisitor)
 }
 
 fn visit(bytes: &[u8]) -> Result<ZLID, Error> {

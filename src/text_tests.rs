@@ -1,4 +1,7 @@
-use super::{decode_canonical_text, decode_text, encode_text, encode_text_array, encoded_text_str};
+use super::{
+    decode_canonical_text, decode_text, encode_text, encode_text_array, encoded_text_str,
+    make_decode_table, INVALID_SYMBOL,
+};
 use crate::constants::{ALPHABET, BYTE_LENGTH, STRING_LENGTH};
 use crate::error::{Error, Result};
 use crate::ZLID;
@@ -20,6 +23,28 @@ fn stack_encoder_matches_the_original_algorithm() {
         assert_eq!(encoded_text_str(&encoded), expected);
         assert_eq!(encode_text(&bytes), expected);
         assert_eq!(decode_canonical_text(&expected).unwrap().0, bytes);
+    }
+}
+
+#[test]
+fn decode_table_matches_crockford_values_and_friendly_aliases() {
+    const WIRE_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+    for (byte, symbol) in (0u8..=127).zip(make_decode_table()) {
+        let normalized = match byte.to_ascii_uppercase() {
+            b'I' | b'L' => b'1',
+            b'O' => b'0',
+            byte => byte,
+        };
+        let expected = WIRE_ALPHABET
+            .iter()
+            .position(|&candidate| candidate == normalized)
+            .map(|index| index as u8);
+        assert_eq!(
+            (symbol != INVALID_SYMBOL).then_some(symbol),
+            expected,
+            "ASCII byte {byte:#04x}"
+        );
     }
 }
 
