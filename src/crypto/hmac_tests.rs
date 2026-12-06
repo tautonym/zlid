@@ -1,4 +1,4 @@
-use super::HmacSha256;
+use super::{HmacSha256, InvalidLength};
 use crate::bytes::bytes_to_hex;
 
 fn assert_vector(key: &[u8], parts: &[&[u8]], expected: &str) {
@@ -96,4 +96,12 @@ fn prepared_key_state_is_reusable() {
     let parts: &[&[u8]] = &[b"domain", b"|", b"message"];
     assert_eq!(hmac.digest(parts), hmac.digest(parts));
     assert_ne!(hmac.digest(parts), hmac.digest(&[b"domain|other"]));
+}
+
+#[test]
+#[should_panic(
+    expected = "internal error: entered unreachable code: HMAC-SHA256 accepts keys of any length"
+)]
+fn unexpectedly_rejected_key_trips_the_initialization_guard() {
+    HmacSha256::from_key_result(Err(InvalidLength));
 }

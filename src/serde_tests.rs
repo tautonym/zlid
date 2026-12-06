@@ -3,8 +3,37 @@ use std::io::ErrorKind;
 use serde::de::value::{Error, SeqDeserializer};
 use serde::de::{Deserializer, Visitor};
 
-use super::{serialize_binary, BinaryVisitor};
+use super::{deserialize_with_mode, serialize_binary, serialize_with_mode, BinaryVisitor};
 use crate::ZLID;
+
+#[test]
+fn serde_dispatch_preserves_both_wire_representations() -> Result<(), String> {
+    // Text and bytes from vector O1 in conformance/zlid-v0.1-golden.json.
+    let id =
+        ZLID::parse_canonical("01K2R7KFWE5807000000000001").map_err(|error| error.to_string())?;
+    // Drive both adapter modes through the same reader and writer types.
+    for (human_readable, expected) in [
+        (true, "\"01K2R7KFWE5807000000000001\""),
+        (false, "[1,152,176,121,191,142,42,0,112,0,0,0,0,0,0,1]"),
+    ] {
+        let mut output = Vec::new();
+        let mut serializer = serde_json::Serializer::new(&mut output);
+        serialize_with_mode(&id, &mut serializer, human_readable)
+            .map_err(|error| error.to_string())?;
+        if output != expected.as_bytes() {
+            return Err("serializer chose the wrong wire representation".to_string());
+        }
+
+        let mut deserializer = serde_json::Deserializer::from_str(expected);
+        let decoded = deserialize_with_mode(&mut deserializer, human_readable)
+            .map_err(|error| error.to_string())?;
+        deserializer.end().map_err(|error| error.to_string())?;
+        if decoded != id {
+            return Err("deserializer changed the ID".to_string());
+        }
+    }
+    Ok(())
+}
 
 #[test]
 fn binary_visitor_accepts_exactly_sixteen_tuple_elements() -> Result<(), String> {

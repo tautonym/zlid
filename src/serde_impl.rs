@@ -12,12 +12,8 @@ impl Serialize for ZLID {
     where
         S: Serializer,
     {
-        if serializer.is_human_readable() {
-            let encoded = text::encode_text_array(&self.0);
-            serializer.serialize_str(text::encoded_text_str(&encoded))
-        } else {
-            serialize_binary(self, serializer)
-        }
+        let human_readable = serializer.is_human_readable();
+        serialize_with_mode(self, serializer, human_readable)
     }
 }
 
@@ -26,11 +22,35 @@ impl<'de> Deserialize<'de> for ZLID {
     where
         D: Deserializer<'de>,
     {
-        if deserializer.is_human_readable() {
-            deserializer.deserialize_str(CanonicalTextVisitor)
-        } else {
-            deserializer.deserialize_tuple(BYTE_LENGTH, BinaryVisitor)
-        }
+        let human_readable = deserializer.is_human_readable();
+        deserialize_with_mode(deserializer, human_readable)
+    }
+}
+
+fn serialize_with_mode<S>(
+    zlid: &ZLID,
+    serializer: S,
+    human_readable: bool,
+) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    if human_readable {
+        let encoded = text::encode_text_array(&zlid.0);
+        serializer.serialize_str(text::encoded_text_str(&encoded))
+    } else {
+        serialize_binary(zlid, serializer)
+    }
+}
+
+fn deserialize_with_mode<'de, D>(deserializer: D, human_readable: bool) -> Result<ZLID, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    if human_readable {
+        deserializer.deserialize_str(CanonicalTextVisitor)
+    } else {
+        deserializer.deserialize_tuple(BYTE_LENGTH, BinaryVisitor)
     }
 }
 

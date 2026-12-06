@@ -1,4 +1,4 @@
-use hmac::{Hmac, KeyInit, Mac};
+use hmac::{digest::InvalidLength, Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 type RustCryptoHmacSha256 = Hmac<Sha256>;
@@ -9,7 +9,11 @@ pub(crate) struct HmacSha256 {
 
 impl HmacSha256 {
     pub(crate) fn new(key: &[u8]) -> Self {
-        let keyed = match RustCryptoHmacSha256::new_from_slice(key) {
+        Self::from_key_result(RustCryptoHmacSha256::new_from_slice(key))
+    }
+
+    fn from_key_result(result: Result<RustCryptoHmacSha256, InvalidLength>) -> Self {
+        let keyed = match result {
             Ok(keyed) => keyed,
             Err(_) => unreachable!("HMAC-SHA256 accepts keys of any length"),
         };
