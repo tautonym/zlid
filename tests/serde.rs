@@ -15,6 +15,33 @@ fn json_uses_the_canonical_text_form() {
 }
 
 #[test]
+fn serde_preserves_wire_values_for_every_tag_and_sentinel() {
+    // The non-tag bits match golden vector O1. Only the final symbol changes.
+    let mut bytes = [
+        0x01, 0x98, 0xb0, 0x79, 0xbf, 0x8e, 0x2a, 0x00, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x01,
+    ];
+    for (tag, symbol) in b"0123456789ABCDEF".iter().copied().enumerate() {
+        bytes[ZLID::BYTE_LENGTH - 1] = tag as u8;
+        let canonical = format!("01K2R7KFWE580700000000000{}", char::from(symbol));
+        assert_serde_wire_round_trip(bytes, &canonical);
+    }
+    assert_serde_wire_round_trip([0; ZLID::BYTE_LENGTH], "00000000000000000000000000");
+    assert_serde_wire_round_trip([0xff; ZLID::BYTE_LENGTH], "7ZZZZZZZZZZZZZZZZZZZZZZZZZ");
+}
+
+fn assert_serde_wire_round_trip(bytes: [u8; ZLID::BYTE_LENGTH], canonical: &str) {
+    let id = ZLID::from_array(bytes);
+    let json = format!("\"{canonical}\"");
+    assert_eq!(serde_json::to_string(&id).unwrap(), json);
+    assert_eq!(serde_json::from_str::<ZLID>(&json).unwrap().bytes(), bytes);
+
+    let mut buffer = [0; ZLID::BYTE_LENGTH];
+    assert_eq!(postcard::to_slice(&id, &mut buffer).unwrap(), &bytes);
+    assert_eq!(decode_postcard_exact(&bytes).unwrap().bytes(), bytes);
+}
+
+#[test]
 fn json_deserialization_is_strictly_canonical() {
     let friendly_forms = [
         "01k2r7kfwe5807000000000001",

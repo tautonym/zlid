@@ -250,6 +250,30 @@ fn stable_wire_names_are_explicit() {
 }
 
 #[test]
+fn partition_str_hashes_raw_utf8_bytes() {
+    let text = "café/東京/🚀";
+    let utf8 = b"caf\xc3\xa9/\xe6\x9d\xb1\xe4\xba\xac/\xf0\x9f\x9a\x80";
+    let key: [u8; 16] = std::array::from_fn(|index| index as u8);
+    assert_eq!(text.as_bytes(), utf8);
+
+    // OpenSSL SipHash-2-4 yields 0x7fa2e46ea96083ae for this vector.
+    assert_eq!(ZLID::partition_str(text, Some(&key)), Ok(0xae));
+    assert_eq!(ZLID::partition_bytes(utf8, Some(&key)), Ok(0xae));
+}
+
+#[test]
+fn partition_helpers_reject_a_seventeen_byte_key() {
+    let key = [0u8; 17];
+    let expected = Err(Error::InvalidLength {
+        what: "partition key",
+        expected: 16,
+        actual: 17,
+    });
+    assert_eq!(ZLID::partition_str("tenant", Some(&key)), expected);
+    assert_eq!(ZLID::partition_bytes(b"tenant", Some(&key)), expected);
+}
+
+#[test]
 fn system_sources_supply_public_identifier_families() -> zlid::Result<()> {
     let mut seen = BTreeSet::new();
     for _ in 0..64 {

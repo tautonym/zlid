@@ -1,13 +1,13 @@
 use std::sync::Mutex;
 
-use crate::clock::SystemClock;
+use crate::clock::{Clock, SystemClock};
 use crate::error::{Error, Result};
 use crate::ordered::OrderedGeneratorCore;
 use crate::profile::Profile;
 use crate::random::{random_value, EntropySource, SystemEntropy};
 use crate::ZLID;
 
-pub(crate) struct SharedOrderedGenerator(Mutex<OrderedGeneratorCore>);
+pub(crate) struct SharedOrderedGenerator<C = SystemClock>(Mutex<OrderedGeneratorCore<C>>);
 
 impl SharedOrderedGenerator {
     pub(crate) fn new() -> Self {
@@ -22,7 +22,9 @@ impl SharedOrderedGenerator {
         let mut entropy = SystemEntropy;
         self.next_with_entropy(partition, &mut entropy)
     }
+}
 
+impl<C: Clock> SharedOrderedGenerator<C> {
     fn next_with_entropy<E: EntropySource>(&self, partition: u8, entropy: &mut E) -> Result<ZLID> {
         let random_tail = random_value(entropy, Profile::Default.spec().rand_bits)?;
         let mut core = self.0.lock().map_err(|_| Error::GeneratorPoisoned)?;

@@ -1,5 +1,5 @@
 use std::sync::mpsc::{self, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::SharedOrderedGenerator;
@@ -200,4 +200,78 @@ fn shared_generation_reports_a_poisoned_state_lock() {
         Err(Error::GeneratorPoisoned)
     );
     assert_eq!(entropy.calls, 1);
+}
+
+#[test]
+fn one_partition_crosses_sequence_rollover_under_contention() -> crate::Result<()> {
+    const WORKERS: usize = 8;
+    const IDS_PER_WORKER: usize = 4;
+    const PARTITION: u8 = 73;
+    const NOW: u64 = 1_000;
+    const SEQUENCES_PER_MS: usize = 4_096;
+    const WARMUP: usize = SEQUENCES_PER_MS - 1;
+
+    let generator = Arc::new(SharedOrderedGenerator(Mutex::new(
+        OrderedGeneratorCore::new(Profile::Default, 0, || NOW),
+    )));
+    let mut core = generator.0.lock().expect("shared state lock");
+    for _ in 0..WARMUP {
+        core.next(Some(PARTITION))?;
+    }
+
+    let (ready_tx, ready_rx) = mpsc::channel();
+    let mut handles = Vec::with_capacity(WORKERS);
+    for _ in 0..WORKERS {
+        let generator = Arc::clone(&generator);
+        let mut first_draw = Some(ready_tx.clone());
+        handles.push(std::thread::spawn(move || -> crate::Result<_> {
+            let mut entropy = |size| {
+                if let Some(ready) = first_draw.take() {
+                    ready.send(()).expect("worker readiness receiver");
+                }
+                vec![0xa5; size]
+            };
+            let mut fields = Vec::with_capacity(IDS_PER_WORKER);
+            for _ in 0..IDS_PER_WORKER {
+                let id = generator.next_with_entropy(PARTITION, &mut entropy)?;
+                fields.push(unpack_ordered(id.as_bytes())?);
+            }
+            Ok(fields)
+        }));
+    }
+    drop(ready_tx);
+
+    // All workers have entered generation before any can acquire the state lock.
+    for _ in 0..WORKERS {
+        ready_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("worker reached its first entropy draw");
+    }
+    drop(core);
+
+    let mut observed = Vec::with_capacity(WORKERS * IDS_PER_WORKER);
+    for handle in handles {
+        let fields = handle.join().expect("generation thread")?;
+        assert!(fields.windows(2).all(|pair| {
+            (pair[0].timestamp_ms, pair[0].sequence) < (pair[1].timestamp_ms, pair[1].sequence)
+        }));
+        observed.extend(fields);
+    }
+    assert_eq!(observed.len(), WORKERS * IDS_PER_WORKER);
+    observed.sort_unstable_by_key(|fields| (fields.timestamp_ms, fields.sequence));
+
+    for (slot, fields) in (WARMUP..).zip(observed) {
+        let timestamp = NOW + (slot / SEQUENCES_PER_MS) as u64;
+        let sequence = (slot % SEQUENCES_PER_MS) as u32;
+        // Carry preserves the normal tag. The next issuance observes the clamp.
+        let tag = if slot <= SEQUENCES_PER_MS { 1 } else { 3 };
+        assert_eq!(fields.profile, Profile::Default);
+        assert_eq!(fields.partition, PARTITION);
+        assert_eq!(fields.random_tail, 0x00a5_a5a5_a5a5_a5a5);
+        assert_eq!(
+            (fields.timestamp_ms, fields.sequence, fields.tag),
+            (timestamp, sequence, tag)
+        );
+    }
+    Ok(())
 }
