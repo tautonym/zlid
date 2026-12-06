@@ -5,7 +5,8 @@ use crate::profile::Profile;
 pub enum ClockState {
     /// The observed clock did not move behind the stream state.
     Normal,
-    /// The observed clock regressed and the prior timestamp was retained.
+    /// The observed clock was behind the stream's previous logical timestamp.
+    /// Sequence overflow may advance the emitted timestamp further.
     Clamped,
 }
 
@@ -35,7 +36,7 @@ pub struct OrderedFields {
     pub random_tail: u64,
     /// Low wire tag nibble.
     pub tag: u8,
-    /// Whether the source clock moved normally or was clamped.
+    /// The clock state relative to the stream's previous logical timestamp.
     pub clock_state: ClockState,
 }
 

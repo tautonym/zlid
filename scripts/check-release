@@ -6,9 +6,18 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 export ZCHECK_CACHE_DIR="${ZCHECK_CACHE_DIR:-$ROOT/target/zcheck}"
 
+if (( $# > 0 )) && { (( $# != 1 )) || [[ "$1" != "--skip-dependency-audit" ]]; }; then
+  echo "Expected no arguments or --skip-dependency-audit" >&2
+  exit 2
+fi
+
 if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=all)" ]]; then
   echo "release checks require a clean Git worktree" >&2
   exit 1
+fi
+
+if (( $# == 0 )); then
+  "$ROOT/scripts/check-dependencies"
 fi
 
 zcheck --root "$ROOT" run check

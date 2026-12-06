@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+audit_target="${CARGO_TARGET_DIR:-target}"
+mkdir -p "$audit_target"
+audit_target="$(cd "$audit_target" && pwd)"
+audit_dir="$(mktemp -d "$audit_target/zlid-dependency-audit.XXXXXX")"
+trap 'rm -rf "$audit_dir"' EXIT
+
+# Use fresh advisory and registry data without inheriting local audit settings.
+cd "$audit_dir"
+export CARGO_HOME="$audit_dir"
+
+if ! audit_version="$(cargo audit --version)" || [[ "$audit_version" != *" 0.22.2" ]]; then
+  echo "Dependency checks require cargo-audit 0.22.2" >&2
+  exit 1
+fi
+
+failed=0
+for lockfile in Cargo.lock fuzz/Cargo.lock; do
+  printf 'Checking dependencies in %s\n' "$lockfile"
+  if ! output="$(cargo audit --file "$ROOT/$lockfile" \
+    --deny warnings --format terminal --color never 2>&1)"; then
+    failed=1
+  fi
+  printf '%s\n' "$output"
+
+  if [[ "$output" != *"Fetching advisory database from"* ||
+        "$output" != *"Updating crates.io index"* ]]; then
+    echo "Advisory database or registry refresh did not start for $lockfile" >&2
+    failed=1
+  fi
+
+  # cargo-audit 0.22.2 may exit successfully after an index or lookup error.
+  case "$output" in
+    *"couldn't update crates.io index:"* | *"couldn't open crates.io index:"* | \
+      *"couldn't check if the package is yanked:"*)
+      echo "Registry yank check was incomplete for $lockfile" >&2
+      failed=1
+      ;;
+  esac
+done
+
+exit "$failed"

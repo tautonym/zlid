@@ -6,9 +6,9 @@ contract_sha256 = "9ccf8d9fec32a9f7e78b735e89cc884e5458a61a70d44bbf0ecea9b2461b2
 ratchet = []
 
 [analysis]
-inventory_sha256 = "662269420b588e8524a1f9723234328db8de9aede4dc5e1d99acb8aed3ee8d14"
+inventory_sha256 = "e10f2386ab5cf35a085e5cf5ab498861a474d0589a064793ea2fd1fc090231f7"
 exclusions_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-cargo_lock_sha256 = "c0ff19d8b06220bff9a9faf1c8fe0787cb3c569077b1ca3851133b86f6ba8c2c"
+cargo_lock_sha256 = "660080719ea34d08b3c8117b33b6d5068f11d2877c29a9685f3d8802b98e56c0"
 packages = 1
 targets = 18
 physical_rust_files = 62

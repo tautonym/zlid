@@ -10,10 +10,11 @@ the version and the stable-release intent.
 
 1. Confirm `Cargo.toml`, README examples, and `CHANGELOG.md` agree on the package
    version. Confirm the pinned conformance fixture source release and checksum.
-2. Run `scripts/check-release` from a clean checkout.
-3. Run `cargo audit --deny warnings` with a freshly updated RustSec database.
-4. Run `cargo publish --locked --dry-run` with registry access.
-5. Review the exact file list and the generated `.crate` under
+2. Install `cargo-audit` 0.22.2 and run `scripts/check-release` from a clean
+   checkout with network access. The gate checks both lockfiles against a fresh
+   RustSec database and checks crates.io for yanked dependencies.
+3. Run `cargo publish --locked --dry-run` with registry access.
+4. Review the exact file list and the generated `.crate` under
    `target/package/`.
 
 ## Publish

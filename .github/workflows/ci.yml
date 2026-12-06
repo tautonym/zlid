@@ -16,6 +16,10 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  dependency-audit:
+    name: dependency audit
+    uses: ./.github/workflows/dependency-audit.yml
+
   release-gate:
     name: release gate / stable
     runs-on: ubuntu-latest
@@ -73,7 +77,8 @@ jobs:
           version: "0.0.2"
           sha256: a9e3ca964b6f5e86c693edeff4aeaddb46ee9d62f8713d3ded0bb6533b758e53
       - name: Run zcheck-backed release gate
-        run: scripts/check-release
+        # The required job also checks the dedicated dependency audit.
+        run: scripts/check-release --skip-dependency-audit
 
   msrv:
     name: MSRV / 1.88.0
@@ -157,22 +162,25 @@ jobs:
   required:
     name: required
     if: ${{ always() }}
-    needs: [release-gate, msrv, wasm, platform]
+    needs: [dependency-audit, release-gate, msrv, wasm, platform]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require every CI job group
         env:
+          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
           MSRV_RESULT: ${{ needs.msrv.result }}
           PLATFORM_RESULT: ${{ needs.platform.result }}
           RELEASE_GATE_RESULT: ${{ needs.release-gate.result }}
           WASM_RESULT: ${{ needs.wasm.result }}
         run: |
           printf '%s\n' \
+            "dependency-audit=$DEPENDENCY_AUDIT_RESULT" \
             "release-gate=$RELEASE_GATE_RESULT" \
             "msrv=$MSRV_RESULT" \
             "wasm=$WASM_RESULT" \
             "platform=$PLATFORM_RESULT"
+          test "$DEPENDENCY_AUDIT_RESULT" = success
           test "$RELEASE_GATE_RESULT" = success
           test "$MSRV_RESULT" = success
           test "$WASM_RESULT" = success
